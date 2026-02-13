@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Жол белгилери: Аркан тартыш + Gemini AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Roboto:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #1a202c;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .game-screen {
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 1.5fr 1fr;
+            background: linear-gradient(to bottom, #2d3748 0%, #2d3748 70%, #1a3a16 70%, #1a3a16 100%);
+            position: relative;
+        }
+
+        /* Rope & Knot */
+        .rope-container {
+            position: absolute;
+            top: 50%;
+            width: 100%;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .rope {
+            width: 200%;
+            height: 10px;
+            background: #8b4513;
+            border: 2px solid #5d2e0a;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .center-knot {
+            width: 35px;
+            height: 35px;
+            background: #ffcc00;
+            border: 4px solid #fff;
+            border-radius: 50%;
+            position: absolute;
+            z-index: 11;
+            box-shadow: 0 0 15px rgba(255, 204, 0, 0.8);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .tug-player {
+            font-size: 100px;
+            position: absolute;
+            bottom: 25%;
+            transition: transform 0.4s ease;
+            user-select: none;
+        }
+
+        #p1-visual { left: 25%; transform: scaleX(-1); }
+        #p2-visual { right: 25%; }
+
+        .team-panel {
+            background: rgba(255, 255, 255, 0.95);
+            margin: 10px;
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            border-top: 8px solid;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .team-1-border { border-color: #3182ce; }
+        .team-2-border { border-color: #e53e3e; }
+
+        .sign-box {
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+            background: #f7fafc;
+            border-radius: 12px;
+        }
+
+        .option-btn {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 6px;
+            border-radius: 8px;
+            background: #edf2f7;
+            border: 2px solid #cbd5e0;
+            font-weight: bold;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: #e2e8f0;
+            transform: translateY(-1px);
+        }
+
+        .correct { background: #48bb78 !important; color: white; border-color: #2f855a; }
+        .wrong { background: #f56565 !important; color: white; border-color: #c53030; }
+
+        .ai-info {
+            background: #f0fff4;
+            border-left: 4px solid #48bb78;
+            padding: 8px;
+            font-size: 11px;
+            margin-top: 10px;
+            border-radius: 4px;
+            font-style: italic;
+        }
+
+        .ai-loading {
+            animation: pulse 1.5s infinite;
+            color: #718096;
+            font-size: 11px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .win-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: white;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-screen">
+    <div class="absolute top-4 left-1/2 -translate-x-1/2 text-white font-bold bg-black/50 px-4 py-2 rounded-full z-50">
+        ✨ Gemini AI Жол Коопсуздугу ✨
+    </div>
+
+    <!-- Team 1 -->
+    <div class="flex flex-col items-center">
+        <div class="text-3xl font-bold text-white bg-black p-2 rounded mt-2" id="s1">0</div>
+        <div class="team-panel team-1-border">
+            <h2 class="text-center font-black text-blue-600">1-ТОП</h2>
+            <div class="sign-box" id="sign1"></div>
+            <div id="opts1"></div>
+            <button onclick="askAI(1)" class="mt-2 text-[10px] bg-purple-100 text-purple-700 p-1 rounded hover:bg-purple-200 transition">
+                ✨ AI Жардам суроо
+            </button>
+            <div id="ai-msg1" class="ai-info hidden"></div>
+        </div>
+    </div>
+
+    <!-- Middle: Rope -->
+    <div class="relative overflow-hidden">
+        <div class="rope-container">
+            <div class="rope" id="main-rope"></div>
+            <div class="center-knot" id="main-knot"></div>
+        </div>
+        <div class="tug-player" id="p1-visual">🏃‍♂️</div>
+        <div class="tug-player" id="p2-visual">🏃‍♂️</div>
+    </div>
+
+    <!-- Team 2 -->
+    <div class="flex flex-col items-center">
+        <div class="text-3xl font-bold text-white bg-black p-2 rounded mt-2" id="s2">0</div>
+        <div class="team-panel team-2-border">
+            <h2 class="text-center font-black text-red-600">2-ТОП</h2>
+            <div class="sign-box" id="sign2"></div>
+            <div id="opts2"></div>
+            <button onclick="askAI(2)" class="mt-2 text-[10px] bg-purple-100 text-purple-700 p-1 rounded hover:bg-purple-200 transition">
+                ✨ AI Жардам суроо
+            </button>
+            <div id="ai-msg2" class="ai-info hidden"></div>
+        </div>
+    </div>
+</div>
+
+<div id="win-modal" class="win-modal">
+    <h1 id="win-title" class="text-6xl font-black mb-4">ЖЕҢИШ!</h1>
+    <button onclick="location.reload()" class="bg-yellow-400 text-black font-black py-4 px-12 rounded-full text-2xl hover:scale-110 transition">
+        КАЙРА БАШТОО
+    </button>
+</div>
+
+<script>
+    const apiKey = ""; // API ачкычы автоматтык түрдө колдонулат
+    const kg_signs = [
+        { name: "Түз же оңго кетүү", svg: `<svg viewBox="0 0 100 100" width="80"><circle cx="50" cy="50" r="45" fill="#0055A4"/><path d="M50 20v50M50 20l-8 8M50 20l8 8M50 50h25M75 50l-8-8M75 50l-8 8" stroke="white" stroke-width="8" fill="none"/></svg>`, opts: ["Түз же оңго кетүү", "Түз кетүү", "Оңго кетүү", "Түз же солго кетүү"] },
+        { name: "Токтоого тыюу салынат", svg: `<svg viewBox="0 0 100 100" width="80"><circle cx="50" cy="50" r="45" fill="#0055A4" stroke="#ED1C24" stroke-width="8"/><path d="M18 18l64 64M82 18l-64 64" stroke="#ED1C24" stroke-width="10"/></svg>`, opts: ["Токтоого тыюу салынат", "Токтоп турууга тыюу салынат", "Кирүүгө болбойт", "Акысыз токтоо"] },
+        { name: "Жол бер", svg: `<svg viewBox="0 0 100 100" width="80"><path d="M50 90 L5 10 L95 10 Z" fill="white" stroke="#ED1C24" stroke-width="8"/></svg>`, opts: ["Жол бер", "Башкы жол", "Кыймылга тыюу салынат", "Токтобой өтүүгө тыюу салынат"] },
+        { name: "Жөө жүргүнчүлөр өтмөгү", svg: `<svg viewBox="0 0 100 100" width="80"><rect x="5" y="5" width="90" height="90" fill="#0055A4" rx="10"/><path d="M20 80 L35 45 L50 80 M40 70 H60" stroke="white" stroke-width="5" fill="none"/><path d="M20 85 H80" stroke="white" stroke-width="8"/></svg>`, opts: ["Жөө жүргүнчүлөр өтмөгү", "Адамдарга болбойт", "Балдар", "Жөө жүрүү зонасы"] },
+        { name: "Башкы жол", svg: `<svg viewBox="0 0 100 100" width="80"><rect x="25" y="25" width="50" height="50" fill="white" transform="rotate(45 50 50)"/><rect x="30" y="30" width="40" height="40" fill="#FFD700" transform="rotate(45 50 50)" stroke="black" stroke-width="1"/></svg>`, opts: ["Башкы жол", "Акыркы жол", "Тар жол", "Бир тараптуу кыймыл"] },
+        { name: "Кирүүгө тыюу салынат", svg: `<svg viewBox="0 0 100 100" width="80"><circle cx="50" cy="50" r="45" fill="#ED1C24"/><rect x="20" y="42" width="60" height="16" fill="white"/></svg>`, opts: ["Кирүүгө тыюу салынат", "Кыймылга тыюу салынат", "Токтоого болбойт", "Оңго бурулууга болбойт"] }
+    ];
+
+    let tugState = 0;
+    let gameActive = true;
+    let currentSigns = { 1: null, 2: null };
+
+    // Gemini API чакыруу функциясы (Exponential backoff менен)
+    async function callGemini(prompt, retries = 5, delay = 1000) {
+        try {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: { parts: [{ text: "Сен жол кыймылынын коопсуздугу боюнча экспертсиң. Жоопторду кыска, кызыктуу жана кыргыз тилинде бер. Максимум 2 сүйлөм." }] }
+                })
+            });
+            if (!response.ok) throw new Error('API Error');
+            const data = await response.json();
+            return data.candidates?.[0]?.content?.parts?.[0]?.text;
+        } catch (error) {
+            if (retries > 0) {
+                await new Promise(r => setTimeout(r, delay));
+                return callGemini(prompt, retries - 1, delay * 2);
+            }
+            return "Кечиресиз, AI менен байланыш үзүлдү.";
+        }
+    }
+
+    async function askAI(team) {
+        const msgBox = document.getElementById(`ai-msg${team}`);
+        msgBox.classList.remove('hidden');
+        msgBox.innerHTML = '<span class="ai-loading">✨ Gemini ойлонуп жатат...</span>';
+        
+        const prompt = `Жол белгиси: "${currentSigns[team].name}". Бул белги эмнени түшүндүрөт жана айдоочу эмне кылышы керек?`;
+        const aiResponse = await callGemini(prompt);
+        msgBox.innerHTML = `✨ <b>AI:</b> ${aiResponse}`;
+    }
+
+    async function showFactAfterCorrect(team, signName) {
+        const msgBox = document.getElementById(`ai-msg${team}`);
+        msgBox.classList.remove('hidden');
+        msgBox.innerHTML = '<span class="ai-loading">✨ AI факты даярдап жатат...</span>';
+        
+        const prompt = `"${signName}" белгиси тууралуу бир кызыктуу факт же кеңеш айт.`;
+        const fact = await callGemini(prompt);
+        msgBox.innerHTML = `✨ <b>AI Кеңеш:</b> ${fact}`;
+    }
+
+    function renderQuestion(team) {
+        if (!gameActive) return;
+        const randomSign = kg_signs[Math.floor(Math.random() * kg_signs.length)];
+        currentSigns[team] = randomSign;
+        
+        const signEl = document.getElementById(`sign${team}`);
+        const optsEl = document.getElementById(`opts${team}`);
+        const msgBox = document.getElementById(`ai-msg${team}`);
+        
+        msgBox.classList.add('hidden');
+        signEl.innerHTML = randomSign.svg;
+        optsEl.innerHTML = '';
+        
+        const shuffled = [...randomSign.opts].sort(() => Math.random() - 0.5);
+        shuffled.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => handleAnswer(team, opt, randomSign.name, btn);
+            optsEl.appendChild(btn);
+        });
+    }
+
+    function handleAnswer(team, selected, correct, btn) {
+        if (!gameActive) return;
+        const isCorrect = selected === correct;
+        const optsEl = document.getElementById(`opts${team}`);
+        const allBtns = optsEl.querySelectorAll('button');
+        allBtns.forEach(b => b.disabled = true);
+
+        if (isCorrect) {
+            btn.classList.add('correct');
+            updateTug(team === 1 ? -1 : 1);
+            showFactAfterCorrect(team, correct);
+        } else {
+            btn.classList.add('wrong');
+            allBtns.forEach(b => { if(b.innerText === correct) b.classList.add('correct'); });
+            updateTug(team === 1 ? 1 : -1);
+        }
+
+        setTimeout(() => renderQuestion(team), 3000); // AI жообу окулганга убакыт беребиз
+    }
+
+    function updateTug(value) {
+        tugState += value;
+        const moveX = tugState * 40;
+        document.getElementById('main-rope').style.transform = `translateX(${moveX}px)`;
+        document.getElementById('main-knot').style.transform = `translateX(${moveX}px)`;
+        document.getElementById('p1-visual').style.transform = `translateX(${moveX}px) scaleX(-1)`;
+        document.getElementById('p2-visual').style.transform = `translateX(${moveX}px)`;
+        document.getElementById('s1').innerText = tugState < 0 ? Math.abs(tugState) : 0;
+        document.getElementById('s2').innerText = tugState > 0 ? tugState : 0;
+        
+        if (Math.abs(tugState) >= 6) {
+            gameActive = false;
+            const modal = document.getElementById('win-modal');
+            const title = document.getElementById('win-title');
+            modal.style.display = 'flex';
+            title.innerText = tugState < 0 ? "1-ТОП ЖЕҢДИ!" : "2-ТОП ЖЕҢДИ!";
+            title.style.color = tugState < 0 ? "#3182ce" : "#e53e3e";
+        }
+    }
+
+    window.onload = () => { renderQuestion(1); renderQuestion(2); };
+</script>
+
+</body>
+</html>
